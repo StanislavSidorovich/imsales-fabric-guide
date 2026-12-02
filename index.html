@@ -197,6 +197,7 @@ body.fs .sec-card { padding:6px 10px; font-size:12.5px; margin:4px 0; }
       <button class="fsbtn" id="chbtn" title="Chapters">📑 <span id="chlbl">Chapters</span></button>
       <button class="fsbtn" id="modebtn" title="Toggle Trainer Mode">🎯 <span id="modelbl">Trainer Mode</span></button>
       <button class="fsbtn" id="lsb"></button>
+      <button class="fsbtn" id="expbtn" title="Export crisp 2560px HD PNG for WhatsApp">&#128248; <span id="explbl">HD PNG</span></button>
       <div class="tools-right">
         <button class="fsbtn" id="fsb" title="F"></button>
         <button class="fsbtn" id="thmbtn" title="Theme">🌓</button>
@@ -277,7 +278,7 @@ const I18N = {
     jumpTo:"Jump to chapter...",
     say:"Listen",stopSay:"Stop",auto:"Read steps aloud automatically",
     copy:"Copy",copied:"Copied!",pickSection:"Cut by section...",
-    overview:"Table of Contents",startGuide:"Start from Step 1",jumpFinale:"Completion & What's Next (DAX / Power BI)",secOverview:"Chapter Overview",secGoal:"What we do here",secWhy:"Why we do it",secNext:"Up next",secDone:"Section Complete!",secBuilt:"What you built",nextSec:"Next section",openFinale:"Open Final Summary (DAX & Power BI)",openAppendix:"Optional / Troubleshooting (Ch. 13)",briefBtn:"Section goal",closeBrief:"Hide goal",tocPill:"&#128506; TOC",endPill:"&#127937; Summary & DAX",stepLabel:"Steps",countLabel:"steps",ofLabel:"of",mainBadge:"Main Path",backToSteps:"Review from Step 1"
+    overview:"Table of Contents",startGuide:"Start from Step 1",jumpFinale:"Completion & What's Next (DAX / Power BI)",secOverview:"Chapter Overview",secGoal:"What we do here",secWhy:"Why we do it",secNext:"Up next",secDone:"Section Complete!",secBuilt:"What you built",nextSec:"Next section",openFinale:"Open Final Summary (DAX & Power BI)",openAppendix:"Optional / Troubleshooting (Ch. 13)",briefBtn:"Section goal",closeBrief:"Hide goal",tocPill:"&#128506; TOC",endPill:"&#127937; Summary & DAX",stepLabel:"Steps",countLabel:"steps",ofLabel:"of",mainBadge:"Main Path",backToSteps:"Review from Step 1",hdPng:"HD PNG",hdBusy:"Rendering...",hdDone:"Saved HD!"
   },
   ru:{
     title:"Интерактивная инструкция",sub:"Пошаговое интерактивное руководство",
@@ -291,7 +292,7 @@ const I18N = {
     jumpTo:"Перейти к разделу...",
     say:"Слушать",stopSay:"Стоп",auto:"Читать шаги вслух автоматически",
     copy:"Копировать",copied:"Скопировано!",pickSection:"Нарезать по разделу...",
-    overview:"Оглавление",startGuide:"Начать с шага 1",jumpFinale:"Итоги и следующий этап (DAX / Power BI)",secOverview:"О разделе",secGoal:"Что делаем",secWhy:"Зачем это нужно",secNext:"Дальше",secDone:"Раздел завершён!",secBuilt:"Что сделано",nextSec:"Следующий раздел",openFinale:"Перейти к итогам (DAX и Power BI)",openAppendix:"Приложение и фиксы (Глава 13)",briefBtn:"Цель раздела",closeBrief:"Скрыть цель",tocPill:"&#128506; Оглавление",endPill:"&#127937; Итоги и DAX",stepLabel:"Шаги",countLabel:"шаг.",ofLabel:"из",mainBadge:"Основной путь",backToSteps:"Пройти с шага 1"
+    overview:"Оглавление",startGuide:"Начать с шага 1",jumpFinale:"Итоги и следующий этап (DAX / Power BI)",secOverview:"О разделе",secGoal:"Что делаем",secWhy:"Зачем это нужно",secNext:"Дальше",secDone:"Раздел завершён!",secBuilt:"Что сделано",nextSec:"Следующий раздел",openFinale:"Перейти к итогам (DAX и Power BI)",openAppendix:"Приложение и фиксы (Глава 13)",briefBtn:"Цель раздела",closeBrief:"Скрыть цель",tocPill:"&#128506; Оглавление",endPill:"&#127937; Итоги и DAX",stepLabel:"Шаги",countLabel:"шаг.",ofLabel:"из",mainBadge:"Основной путь",backToSteps:"Пройти с шага 1",hdPng:"Скриншот HD",hdBusy:"Рендер...",hdDone:"Сохранено!"
   }
 };
 
@@ -577,6 +578,563 @@ function openEnd() {
   render();
 }
 
+function hdPal() {
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  return dark
+    ? { bg:"#14171a", card:"#1d2125", ink:"#eceff2", muted:"#9aa4af", line:"#2c3238", accent:"#2bb5a0", accentInk:"#06201b", hl:"#ff5a54", chip:"#272d33", success:"#10b981" }
+    : { bg:"#f4f5f7", card:"#ffffff", ink:"#1b1f24", muted:"#5b6470", line:"#dde1e6", accent:"#0f7b6c", accentInk:"#ffffff", hl:"#e5322d", chip:"#eef1f4", success:"#10b981" };
+}
+
+function rr(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function decodeHtmlText(h) {
+  const d = document.createElement("div");
+  d.innerHTML = String(h || "").replace(/<br\s*\/?>/gi, "\n");
+  return d.textContent || "";
+}
+
+function parseRichTokens(html) {
+  const s = String(html || "").replace(/<br\s*\/?>/gi, "\n");
+  const out = [];
+  let bold = 0, italic = 0, code = 0, pos = 0;
+  const tagRe = /<(\/?)(b|strong|i|em|code)\b[^>]*>/gi;
+  let m;
+  function pushPlain(txt) {
+    const dec = decodeHtmlText(txt);
+    const parts = dec.split("\n");
+    parts.forEach((p, idx) => {
+      if (idx > 0) out.push({ br: true });
+      const bParts = p.split(BT);
+      bParts.forEach((bp, bi) => {
+        const isC = code > 0 || (bi % 2 === 1 && bParts.length > 1);
+        const words = bp.split(/(\s+)/);
+        words.forEach(w => { if (w) out.push({ text: w, bold: bold > 0, italic: italic > 0, code: isC }); });
+      });
+    });
+  }
+  while ((m = tagRe.exec(s)) !== null) {
+    if (m.index > pos) pushPlain(s.slice(pos, m.index));
+    const close = m[1] === "/";
+    const tag = m[2].toLowerCase();
+    const d = close ? -1 : 1;
+    if (tag === "b" || tag === "strong") bold = Math.max(0, bold + d);
+    else if (tag === "i" || tag === "em") italic = Math.max(0, italic + d);
+    else if (tag === "code") code = Math.max(0, code + d);
+    pos = m.index + m[0].length;
+  }
+  if (pos < s.length) pushPlain(s.slice(pos));
+  return out;
+}
+
+function layoutRichText(ctx, html, x, y, maxW, fontSize, lineH, pal, draw, colorOverride) {
+  const tokens = parseRichTokens(html);
+  const lines = [[]];
+  let curW = 0;
+  function setFont(tk) {
+    if (tk.code) ctx.font = Math.round(fontSize * 0.88) + 'px ui-monospace, SFMono-Regular, Consolas, monospace';
+    else ctx.font = (tk.italic ? "italic " : "") + (tk.bold ? "700 " : "400 ") + fontSize + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  }
+  for (const tk of tokens) {
+    if (tk.br) { lines.push([]); curW = 0; continue; }
+    setFont(tk);
+    const isSpace = /^\s+$/.test(tk.text);
+    const pad = tk.code ? 10 : 0;
+    const tw = ctx.measureText(tk.text).width + pad;
+    if (curW > 0 && curW + tw > maxW && !isSpace) {
+      lines.push([]); curW = 0;
+    }
+    if (curW === 0 && isSpace) continue;
+    lines[lines.length - 1].push({ tk, w: tw });
+    curW += tw;
+  }
+  if (draw) {
+    ctx.textBaseline = "middle";
+    lines.forEach((ln, li) => {
+      let cx = x;
+      const cy = y + li * lineH + lineH * 0.52;
+      ln.forEach(item => {
+        const tk = item.tk;
+        setFont(tk);
+        if (tk.code || tk.bold) {
+          if (tk.code) {
+            ctx.fillStyle = pal.chip;
+            rr(ctx, cx, cy - fontSize * 0.6, item.w, fontSize * 1.2, 6);
+            ctx.fill();
+            ctx.fillStyle = colorOverride || pal.ink;
+            ctx.fillText(tk.text, cx + 5, cy);
+          } else {
+            ctx.fillStyle = colorOverride || pal.ink;
+            ctx.fillText(tk.text, cx, cy);
+          }
+        } else {
+          ctx.fillStyle = colorOverride || pal.ink;
+          ctx.fillText(tk.text, cx, cy);
+        }
+        cx += item.w;
+      });
+    });
+  }
+  return lines.length * lineH;
+}
+
+function layoutMonoBlock(ctx, code, x, y, maxW, fontSize, lineH, pal, draw) {
+  ctx.font = fontSize + 'px ui-monospace, SFMono-Regular, Consolas, monospace';
+  const rawLines = String(code || "").split(/\r?\n/);
+  const wrapped = [];
+  rawLines.forEach(rl => {
+    if (!rl) { wrapped.push(""); return; }
+    let s = rl;
+    while (s.length) {
+      let cut = s.length;
+      while (cut > 1 && ctx.measureText(s.slice(0, cut)).width > maxW) cut--;
+      wrapped.push(s.slice(0, cut));
+      s = s.slice(cut);
+    }
+  });
+  if (draw) {
+    ctx.fillStyle = pal.ink;
+    ctx.textBaseline = "middle";
+    wrapped.forEach((ln, idx) => ctx.fillText(ln, x, y + idx * lineH + lineH * 0.5));
+  }
+  return wrapped.length * lineH;
+}
+
+function exportHdPng() {
+  const t = I18N[lang];
+  const pal = hdPal();
+  const secs = getSections();
+  const isRu = lang === "ru";
+  const btnLbl = $("explbl");
+  if (btnLbl) btnLbl.textContent = t.hdBusy;
+
+  const finishDownload = (canvas, fname) => {
+    const doneUi = () => {
+      if (btnLbl) {
+        btnLbl.textContent = t.hdDone;
+        setTimeout(() => { btnLbl.textContent = t.hdPng; }, 1400);
+      }
+    };
+    if (canvas.toBlob) {
+      canvas.toBlob(blob => {
+        if (!blob) { doneUi(); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        doneUi();
+      }, "image/png");
+    } else {
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png"); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove();
+      doneUi();
+    }
+  };
+
+  try {
+    if (viewMode === "toc") {
+      const W = 2800, P = 56, CW = W - P * 2, COLS = 3, GAP = 24;
+      const colW = (CW - GAP * (COLS - 1)) / COLS;
+      const mc = document.createElement("canvas");
+      mc.width = 10; mc.height = 10;
+      const mctx = mc.getContext("2d");
+
+      const heroTitle = isRu
+        ? "Структура гайда Fabric Guide for IMSales: от сырых CSV до Data Warehouse"
+        : "Fabric Guide for IMSales: End-to-End Microsoft Fabric Data Engineering Map";
+      const heroSub = isRu
+        ? "Полная карта проекта (" + STEPS.length + " шагов): что строится на каждом этапе, зачем он нужен и переход к Power BI / DAX."
+        : "Complete roadmap (" + STEPS.length + " steps): step ranges, what is built in each chapter, why it matters, and transition to Power BI / DAX.";
+
+      const flow = isRu
+        ? [["1. Sources", "LH_IMSALES_SOURCES · 14 CSV"], ["2. Staging", "STG_IMSALES_2026_2027 · M+Copy"], ["3. Quality Gate", "PL_SALES_VALIDATE_STAGING"], ["4. Star Schema DW", "DW_IMSALES_20262027 · Dims+Facts"], ["5. Далее: Power BI", "Semantic Model · DAX · Reports"]]
+        : [["1. Sources", "LH_IMSALES_SOURCES · 14 CSVs"], ["2. Staging", "STG_IMSALES_2026_2027 · M+Copy"], ["3. Quality Gate", "PL_SALES_VALIDATE_STAGING"], ["4. Star Schema DW", "DW_IMSALES_20262027 · Dims+Facts"], ["5. Next: Power BI", "Semantic Model · DAX · Reports"]];
+
+      const cards = secs.map(sc => {
+        const g = findSectionGuide(sc.st);
+        return {
+          range: t.stepLabel + " " + (sc.start + 1) + "–" + sc.end + " · " + (sc.end - sc.start) + " " + t.countLabel,
+          role: g ? (isRu ? g.badgeRu : g.badgeEn) : t.mainBadge,
+          title: secTitle(sc.st),
+          goal: g ? ("<b>" + t.secGoal + ":</b> " + (isRu ? g.goalRu : g.goalEn)) : "",
+          why: g ? ("<b>" + t.secWhy + ":</b> " + (isRu ? g.whyRu : g.whyEn)) : "",
+          isApp: !!(g && g.isAppendix),
+          isFin: false
+        };
+      });
+      cards.push({
+        range: isRu ? "Финал и Далее" : "Finale & Next",
+        role: "Power BI & DAX",
+        title: isRu ? END_GUIDE.titleRu : END_GUIDE.titleEn,
+        goal: isRu ? END_GUIDE.subRu : END_GUIDE.subEn,
+        why: isRu ? "Переход от ETL/M к связям Star Schema, мерам DAX и отчётам в Power BI Web." : "Transition from ETL/M to Star Schema relationships, DAX measures & Power BI Web visuals.",
+        isApp: false,
+        isFin: true
+      });
+
+      // Measure row heights per 3-card row
+      const cardPad = 24;
+      const innerW = colW - cardPad * 2;
+      const rowHeights = [];
+      for (let r = 0; r < cards.length; r += COLS) {
+        let maxH = 0;
+        for (let c = 0; c < COLS && r + c < cards.length; c++) {
+          const cd = cards[r + c];
+          let ch = cardPad + 38; // badge row
+          ch += layoutRichText(mctx, "<b>" + escHtml(cd.title) + "</b>", 0, 0, innerW, 23, 30, pal, false) + 10;
+          if (cd.goal) ch += layoutRichText(mctx, cd.goal, 0, 0, innerW, 19, 27, pal, false) + 8;
+          if (cd.why) ch += layoutRichText(mctx, cd.why, 0, 0, innerW, 19, 27, pal, false);
+          ch += cardPad;
+          if (ch > maxH) maxH = ch;
+        }
+        rowHeights.push(maxH);
+      }
+
+      const heroH = 260;
+      const gridTotalH = rowHeights.reduce((a, b) => a + b, 0) + (rowHeights.length - 1) * GAP;
+      const totalH = Math.min(4090, P + heroH + 24 + gridTotalH + P);
+
+      const cvs = document.createElement("canvas");
+      cvs.width = W; cvs.height = totalH;
+      const ctx = cvs.getContext("2d");
+      ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, totalH);
+
+      // Hero box
+      ctx.fillStyle = pal.card; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+      rr(ctx, P, P, CW, heroH, 20); ctx.fill(); ctx.stroke();
+      ctx.textBaseline = "top";
+      ctx.fillStyle = pal.ink; ctx.font = '700 36px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(heroTitle, P + 32, P + 28);
+      ctx.fillStyle = pal.muted; ctx.font = '400 22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(heroSub, P + 32, P + 78);
+
+      // Flow strip inside hero
+      const nodeW = (CW - 64 - 4 * 40) / 5;
+      flow.forEach((fn, fi) => {
+        const nx = P + 32 + fi * (nodeW + 40);
+        const ny = P + 130;
+        ctx.fillStyle = pal.bg; ctx.strokeStyle = fi === 4 ? pal.accent : pal.line; ctx.lineWidth = fi === 4 ? 2.5 : 2;
+        rr(ctx, nx, ny, nodeW, 92, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ink; ctx.font = '700 21px system-ui, sans-serif';
+        ctx.fillText(fn[0], nx + 18, ny + 18);
+        ctx.fillStyle = pal.muted; ctx.font = '400 18px system-ui, sans-serif';
+        ctx.fillText(fn[1], nx + 18, ny + 52);
+        if (fi < 4) {
+          ctx.fillStyle = pal.accent; ctx.font = '700 30px system-ui, sans-serif';
+          ctx.fillText("→", nx + nodeW + 7, ny + 28);
+        }
+      });
+
+      // Cards grid
+      let curY = P + heroH + 24;
+      for (let r = 0, ri = 0; r < cards.length; r += COLS, ri++) {
+        const rh = rowHeights[ri];
+        for (let c = 0; c < COLS && r + c < cards.length; c++) {
+          const cd = cards[r + c];
+          const cx = P + c * (colW + GAP);
+          ctx.fillStyle = cd.isFin ? (document.documentElement.getAttribute("data-theme")==="dark" ? "#162925" : "#eaf6f3") : pal.card;
+          ctx.strokeStyle = cd.isFin ? pal.accent : pal.line;
+          ctx.lineWidth = cd.isFin ? 2.5 : 2;
+          if (cd.isApp) ctx.setLineDash([8, 6]); else ctx.setLineDash([]);
+          rr(ctx, cx, curY, colW, rh, 16); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Top badges
+          ctx.font = '700 18px system-ui, sans-serif';
+          const rw = ctx.measureText(cd.range).width + 24;
+          ctx.fillStyle = pal.bg; ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5;
+          rr(ctx, cx + cardPad, curY + cardPad, rw, 30, 15); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.accent; ctx.textBaseline = "middle";
+          ctx.fillText(cd.range, cx + cardPad + 12, curY + cardPad + 15);
+
+          ctx.font = '600 17px system-ui, sans-serif';
+          const rlw = ctx.measureText(cd.role).width + 22;
+          ctx.fillStyle = pal.chip;
+          rr(ctx, cx + colW - cardPad - rlw, curY + cardPad, rlw, 30, 15); ctx.fill();
+          ctx.fillStyle = pal.muted;
+          ctx.fillText(cd.role, cx + colW - cardPad - rlw + 11, curY + cardPad + 15);
+
+          let ty = curY + cardPad + 42;
+          ty += layoutRichText(ctx, "<b>" + escHtml(cd.title) + "</b>", cx + cardPad, ty, innerW, 23, 30, pal, true) + 10;
+          if (cd.goal) ty += layoutRichText(ctx, cd.goal, cx + cardPad, ty, innerW, 19, 27, pal, true, pal.muted) + 8;
+          if (cd.why) layoutRichText(ctx, cd.why, cx + cardPad, ty, innerW, 19, 27, pal, true, pal.muted);
+        }
+        curY += rh + GAP;
+      }
+
+      finishDownload(cvs, "fabric-guide-toc-hd.png");
+      return;
+    }
+
+    if (viewMode === "end") {
+      const W = 2560, P = 56, CW = W - P * 2, colW = (CW - 32) / 2;
+      const mc = document.createElement("canvas"); mc.width = 10; mc.height = 10;
+      const mctx = mc.getContext("2d");
+      const innerW = colW - 60;
+      let leftH = 90, rightH = 90;
+      END_GUIDE.builtItems.forEach(it => { leftH += layoutRichText(mctx, "• " + (isRu ? it.ru : it.en), 0, 0, innerW, 23, 33, pal, false) + 14; });
+      END_GUIDE.nextItems.forEach(it => { rightH += layoutRichText(mctx, "• " + (isRu ? it.ru : it.en), 0, 0, innerW, 23, 33, pal, false) + 14; });
+      const boxH = Math.max(leftH, rightH) + 30;
+      const H = P + 170 + boxH + 70 + P;
+      const cvs = document.createElement("canvas"); cvs.width = W; cvs.height = H;
+      const ctx = cvs.getContext("2d");
+      ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = pal.card; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+      rr(ctx, P, P, CW, H - P * 2, 22); ctx.fill(); ctx.stroke();
+
+      ctx.textBaseline = "top";
+      ctx.fillStyle = pal.ink; ctx.font = '700 36px system-ui, sans-serif';
+      ctx.fillText("🎉 " + (isRu ? END_GUIDE.titleRu : END_GUIDE.titleEn), P + 40, P + 36);
+      ctx.fillStyle = pal.muted; ctx.font = '400 24px system-ui, sans-serif';
+      ctx.fillText(isRu ? END_GUIDE.subRu : END_GUIDE.subEn, P + 40, P + 92);
+
+      const y0 = P + 158;
+      // Done box
+      ctx.fillStyle = pal.bg; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+      rr(ctx, P + 40, y0, colW - 20, boxH, 16); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pal.success; ctx.fillRect(P + 40, y0 + 12, 7, boxH - 24);
+      ctx.fillStyle = pal.ink; ctx.font = '700 26px system-ui, sans-serif';
+      ctx.fillText("✅ " + (isRu ? END_GUIDE.builtTitleRu : END_GUIDE.builtTitleEn), P + 68, y0 + 26);
+      let cy = y0 + 76;
+      END_GUIDE.builtItems.forEach(it => { cy += layoutRichText(ctx, "• " + (isRu ? it.ru : it.en), P + 68, cy, innerW, 23, 33, pal, true, pal.muted) + 14; });
+
+      // Next box
+      const rx = P + 40 + colW;
+      ctx.fillStyle = pal.bg; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+      rr(ctx, rx, y0, colW - 20, boxH, 16); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pal.accent; ctx.fillRect(rx, y0 + 12, 7, boxH - 24);
+      ctx.fillStyle = pal.ink; ctx.font = '700 26px system-ui, sans-serif';
+      ctx.fillText("🚀 " + (isRu ? END_GUIDE.nextTitleRu : END_GUIDE.nextTitleEn), rx + 28, y0 + 26);
+      cy = y0 + 76;
+      END_GUIDE.nextItems.forEach(it => { cy += layoutRichText(ctx, "• " + (isRu ? it.ru : it.en), rx + 28, cy, innerW, 23, 33, pal, true, pal.muted) + 14; });
+
+      ctx.fillStyle = pal.muted; ctx.font = '600 20px system-ui, sans-serif';
+      ctx.fillText(t.title, P + 40, H - P - 46);
+      finishDownload(cvs, "fabric-guide-summary-hd.png");
+      return;
+    }
+
+    // STEP VIEW HD EXPORT (W = 2560px: Title + All Chapter Tabs + Fabric Screenshot + Highlights/Blurs + Bottom Instructions/Code)
+    const im = $("img");
+    if (!im || !im.naturalWidth) { alert("Image not loaded yet."); if (btnLbl) btnLbl.textContent = t.hdPng; return; }
+    const s = STEPS[i];
+    let curSec = 0;
+    for (let k = 0; k < secs.length; k++) { if (i >= secs[k].start) curSec = k; }
+    const sc = secs[curSec];
+    const g = sc ? findSectionGuide(sc.st) : null;
+
+    const W = 2560, P = 42, CW = W - P * 2;
+    const mc = document.createElement("canvas"); mc.width = 10; mc.height = 10;
+    const mctx = mc.getContext("2d");
+
+    // 1. Measure chapter tabs wrapping
+    mctx.font = '600 20px system-ui, sans-serif';
+    const tabLabels = secs.map((scItem, k) => ({ label: secTitle(scItem.st), active: k === curSec }));
+    const tabRows = [[]]; let tx = 0;
+    tabLabels.forEach(tb => {
+      const tw = mctx.measureText(tb.label).width + 30;
+      if (tx > 0 && tx + tw > CW) { tabRows.push([]); tx = 0; }
+      tabRows[tabRows.length - 1].push({ ...tb, w: tw });
+      tx += tw + 10;
+    });
+    const tabsH = tabRows.length * 46 + (tabRows.length - 1) * 8;
+
+    // 2. Screenshot scaled to CW
+    const imgH = Math.round(CW * (im.naturalHeight / im.naturalWidth));
+
+    // 3. Measure bottom panel (intro banner if visible + main text + outro banner if visible + code box if any)
+    const panelPad = 34, txtX = 112, txtW = CW - txtX - panelPad;
+    let panelBodyH = 44; // badge + chip row
+    const isFirst = sc && i === sc.start;
+    const isLast = sc && i === sc.end - 1;
+    const showIntro = g && (isFirst || showInlineBrief);
+    let introH = 0, outroH = 0, codeH = 0;
+    if (showIntro) {
+      const introGoal = "<b>" + t.secGoal + ":</b> " + (isRu ? g.goalRu : g.goalEn);
+      const introWhy = "<b>" + t.secWhy + ":</b> " + (isRu ? g.whyRu : g.whyEn);
+      introH = 52 + layoutRichText(mctx, introGoal, 0, 0, txtW - 36, 22, 31, pal, false) + 8 + layoutRichText(mctx, introWhy, 0, 0, txtW - 36, 22, 31, pal, false) + 18;
+      panelBodyH += introH + 14;
+    }
+    const stepHtml = s[lang] || s.ru || s.en || "";
+    const textH = layoutRichText(mctx, stepHtml, 0, 0, txtW, 28, 40, pal, false);
+    panelBodyH += textH + 12;
+    if (isLast && g) {
+      const outroBuilt = "<b>" + t.secBuilt + ":</b> " + (isRu ? g.outroRu : g.outroEn);
+      const outroNext = "<b>" + t.secNext + ":</b> " + (isRu ? g.nextRu : g.nextEn);
+      outroH = 52 + layoutRichText(mctx, outroBuilt, 0, 0, txtW - 36, 22, 31, pal, false) + 8 + layoutRichText(mctx, outroNext, 0, 0, txtW - 36, 22, 31, pal, false) + 18;
+      panelBodyH += outroH + 14;
+    }
+    if (s.code) {
+      codeH = layoutMonoBlock(mctx, s.code, 0, 0, txtW - 32, 22, 30, pal, false) + 28;
+      panelBodyH += codeH + 12;
+    }
+    const panelH = Math.max(150, panelPad * 2 + panelBodyH);
+    const headerH = 62;
+    const H = P + headerH + 14 + tabsH + 18 + imgH + panelH + P;
+
+    const cvs = document.createElement("canvas");
+    cvs.width = W; cvs.height = H;
+    const ctx = cvs.getContext("2d");
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+
+    // Header
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = pal.ink; ctx.font = '700 30px system-ui, sans-serif';
+    ctx.fillText(t.title, P, P + 22);
+    ctx.fillStyle = pal.muted; ctx.font = '400 20px system-ui, sans-serif';
+    ctx.fillText(t.sub, P, P + 50);
+    const badgeRight = t.step + " " + (i + 1) + " / " + STEPS.length + " · " + lang.toUpperCase();
+    ctx.font = '700 22px system-ui, sans-serif';
+    const brw = ctx.measureText(badgeRight).width + 32;
+    ctx.fillStyle = pal.card; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+    rr(ctx, W - P - brw, P + 8, brw, 42, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pal.accent;
+    ctx.fillText(badgeRight, W - P - brw + 16, P + 29);
+
+    // Chapter tabs
+    let tabY = P + headerH + 14;
+    ctx.font = '600 20px system-ui, sans-serif';
+    tabRows.forEach(row => {
+      let cx = P;
+      row.forEach(tb => {
+        ctx.fillStyle = tb.active ? pal.accent : pal.card;
+        ctx.strokeStyle = tb.active ? pal.accent : pal.line;
+        ctx.lineWidth = 2;
+        rr(ctx, cx, tabY, tb.w, 42, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = tb.active ? pal.accentInk : pal.muted;
+        ctx.fillText(tb.label, cx + 15, tabY + 21);
+        cx += tb.w + 10;
+      });
+      tabY += 50;
+    });
+
+    // Stage Card
+    const stageY = tabY + 12;
+    ctx.fillStyle = pal.card; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+    rr(ctx, P, stageY, CW, imgH + panelH, 20); ctx.fill(); ctx.stroke();
+
+    ctx.save();
+    rr(ctx, P, stageY, CW, imgH + panelH, 20); ctx.clip();
+
+    // Draw screenshot
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(im, P, stageY, CW, imgH);
+
+    // Draw any s.blur
+    if (Array.isArray(s.blur)) {
+      s.blur.forEach(b => {
+        const bx = P + (b[0] / 100) * CW, by = stageY + (b[1] / 100) * imgH;
+        const bw = (b[2] / 100) * CW, bh = (b[3] / 100) * imgH;
+        ctx.fillStyle = "rgba(240,242,245,0.82)";
+        rr(ctx, bx, by, bw, bh, 6); ctx.fill();
+      });
+    }
+
+    // Highlight dim + red frame + cursor
+    const [hxP, hyP, hwP, hhP] = s.box;
+    const hx = P + (hxP / 100) * CW, hy = stageY + (hyP / 100) * imgH;
+    const hw = (hwP / 100) * CW, hh = (hhP / 100) * imgH;
+    ctx.fillStyle = "rgba(0,0,0,0.20)";
+    ctx.fillRect(P, stageY, CW, Math.max(0, hy - stageY));
+    ctx.fillRect(P, hy + hh, CW, Math.max(0, stageY + imgH - (hy + hh)));
+    ctx.fillRect(P, hy, Math.max(0, hx - P), hh);
+    ctx.fillRect(hx + hw, hy, Math.max(0, P + CW - (hx + hw)), hh);
+
+    ctx.strokeStyle = pal.hl; ctx.lineWidth = 5;
+    rr(ctx, hx, hy, hw, hh, 12); ctx.stroke();
+
+    const cp = (s.cursorPos && Array.isArray(s.cursorPos)) ? s.cursorPos : [hxP + hwP * 0.96, hyP + hhP * 0.92];
+    const cx = P + (cp[0] / 100) * CW - 6, cy = stageY + (cp[1] / 100) * imgH - 6;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(2.1, 2.1);
+    ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+    const curPath = new Path2D("M4 2l15 9.5-6.5 1.6 3.7 6.9-3 1.6-3.7-6.9L4.5 19z");
+    ctx.fillStyle = "#ffffff"; ctx.fill(curPath);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#111111"; ctx.stroke(curPath);
+    ctx.restore();
+
+    // Bottom panel background
+    const py = stageY + imgH;
+    ctx.fillStyle = pal.card; ctx.fillRect(P, py, CW, panelH);
+    ctx.fillStyle = pal.line; ctx.fillRect(P, py, CW, 2);
+
+    // Step circle
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath(); ctx.arc(P + 62, py + panelPad + 32, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal.accentInk; ctx.font = '700 28px system-ui, sans-serif'; ctx.textAlign = "center";
+    ctx.fillText(String(i + 1), P + 62, py + panelPad + 33);
+    ctx.textAlign = "left";
+
+    // Chapter badge + action chip
+    let by = py + panelPad;
+    let bx = P + txtX;
+    if (secTitle(s)) {
+      const blbl = "📑 " + secTitle(s);
+      ctx.font = '600 18px system-ui, sans-serif';
+      const bw = ctx.measureText(blbl).width + 24;
+      ctx.fillStyle = pal.line; rr(ctx, bx, by, bw, 32, 8); ctx.fill();
+      ctx.fillStyle = pal.ink; ctx.fillText(blbl, bx + 12, by + 16);
+      bx += bw + 10;
+    }
+    const actLbl = t[s.act] || s.act;
+    ctx.font = '500 18px system-ui, sans-serif';
+    const aw = ctx.measureText(actLbl).width + 26;
+    ctx.fillStyle = pal.chip; rr(ctx, bx, by, aw, 32, 16); ctx.fill();
+    ctx.fillStyle = pal.muted; ctx.fillText(actLbl, bx + 13, by + 16);
+    by += 44;
+
+    if (showIntro) {
+      ctx.fillStyle = "rgba(15,123,108,0.09)"; ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5;
+      rr(ctx, P + txtX, by, txtW, introH, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pal.accent; ctx.fillRect(P + txtX, by + 6, 6, introH - 12);
+      ctx.fillStyle = pal.ink; ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText("🎯 " + t.secOverview + " — " + t.stepLabel + " " + (sc.start + 1) + "–" + sc.end, P + txtX + 20, by + 26);
+      let iy = by + 50;
+      iy += layoutRichText(ctx, "<b>" + t.secGoal + ":</b> " + (isRu ? g.goalRu : g.goalEn), P + txtX + 20, iy, txtW - 36, 22, 31, pal, true) + 8;
+      layoutRichText(ctx, "<b>" + t.secWhy + ":</b> " + (isRu ? g.whyRu : g.whyEn), P + txtX + 20, iy, txtW - 36, 22, 31, pal, true);
+      by += introH + 14;
+    }
+
+    by += layoutRichText(ctx, stepHtml, P + txtX, by, txtW, 28, 40, pal, true) + 12;
+
+    if (isLast && g) {
+      ctx.fillStyle = "rgba(16,185,129,0.10)"; ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5;
+      rr(ctx, P + txtX, by, txtW, outroH, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pal.success; ctx.fillRect(P + txtX, by + 6, 6, outroH - 12);
+      ctx.fillStyle = pal.ink; ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText("✅ " + t.secDone, P + txtX + 20, by + 26);
+      let oy = by + 50;
+      oy += layoutRichText(ctx, "<b>" + t.secBuilt + ":</b> " + (isRu ? g.outroRu : g.outroEn), P + txtX + 20, oy, txtW - 36, 22, 31, pal, true) + 8;
+      layoutRichText(ctx, "<b>" + t.secNext + ":</b> " + (isRu ? g.nextRu : g.nextEn), P + txtX + 20, oy, txtW - 36, 22, 31, pal, true);
+      by += outroH + 14;
+    }
+
+    if (s.code) {
+      ctx.fillStyle = pal.bg; ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5;
+      rr(ctx, P + txtX, by, txtW, codeH, 12); ctx.fill(); ctx.stroke();
+      layoutMonoBlock(ctx, s.code, P + txtX + 16, by + 14, txtW - 32, 22, 30, pal, true);
+    }
+
+    ctx.restore();
+    finishDownload(cvs, "fabric-guide-step-" + (i + 1) + "-hd.png");
+  } catch (err) {
+    console.error("HD Export failed:", err);
+    if (btnLbl) btnLbl.textContent = t.hdPng;
+  }
+}
+
 function render() {
   if (STEPS.length === 0) return;
   const t = I18N[lang], secs = getSections();
@@ -600,6 +1158,7 @@ function render() {
   $("lf").max = $("lt").max = STEPS.length;
   $("chlbl").textContent = t.chapters;
   $("modelbl").textContent = trainerMode ? t.trainerOn : t.trainerOff;
+  if ($("explbl")) $("explbl").textContent = t.hdPng;
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   if (viewMode === "toc") { renderToc(secs); window.scrollTo(0, 0); return; }
   if (viewMode === "end") { renderEndScreen(); window.scrollTo(0, 0); return; }
@@ -785,6 +1344,7 @@ $("lsec").onchange = e => {
   $("lt").value = sc.end;
 };
 $("tocbtn").onclick = () => openToc();
+if ($("expbtn")) $("expbtn").onclick = exportHdPng;
 $("sections").onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;
