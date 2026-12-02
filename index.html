@@ -176,6 +176,13 @@ body.edit-mode .bl{pointer-events:auto;cursor:move;outline:1.5px dashed #0ea5e9;
 .end-box ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:14px; line-height:1.45; color:var(--muted); }
 .end-box li b { color:var(--ink); }
 .end-box code { background:var(--chip); padding:1px 5px; border-radius:4px; font-size:12.5px; color:var(--ink); }
+.wrap { max-width:1240px; }
+.tools-right { display:inline-flex; align-items:center; gap:8px; margin-left:10px; padding-left:14px; border-left:1px solid var(--line); }
+#fsb { background:rgba(15,123,108,.12); border:1.5px solid var(--accent); color:var(--accent); font-weight:700; }
+#fsb:hover { background:var(--accent); color:var(--accent-ink); }
+:root[data-theme="dark"] #fsb { background:rgba(43,181,160,.16); }
+:root[data-theme="dark"] #fsb:hover { background:var(--accent); color:var(--accent-ink); }
+@media (max-width:860px){ .tools-right{ margin-left:0; padding-left:0; border-left:0; } }
 body.fs .sec-mini, body.fs .overview-card, body.fs .end-card { display:none !important; }
 body.fs .sec-card { padding:6px 10px; font-size:12.5px; margin:4px 0; }
 </style>
@@ -189,12 +196,14 @@ body.fs .sec-card { padding:6px 10px; font-size:12.5px; margin:4px 0; }
       <button class="fsbtn" id="tocbtn" title="Table of Contents">&#128506; <span id="toclbl">Overview</span></button>
       <button class="fsbtn" id="chbtn" title="Chapters">📑 <span id="chlbl">Chapters</span></button>
       <button class="fsbtn" id="modebtn" title="Toggle Trainer Mode">🎯 <span id="modelbl">Trainer Mode</span></button>
-      <button class="fsbtn" id="thmbtn" title="Theme">🌓</button>
       <button class="fsbtn" id="lsb"></button>
-      <button class="fsbtn" id="fsb" title="F"></button>
-      <div class="seg" role="group" aria-label="Language">
-        <button data-lang="en" aria-pressed="false">EN</button>
-        <button data-lang="ru" aria-pressed="false">RU</button>
+      <div class="tools-right">
+        <button class="fsbtn" id="fsb" title="F"></button>
+        <button class="fsbtn" id="thmbtn" title="Theme">🌓</button>
+        <div class="seg" role="group" aria-label="Language">
+          <button data-lang="en" aria-pressed="false">EN</button>
+          <button data-lang="ru" aria-pressed="false">RU</button>
+        </div>
       </div>
     </div>
   </header>
