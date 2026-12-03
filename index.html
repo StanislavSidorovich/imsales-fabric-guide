@@ -210,11 +210,10 @@ body.edit-mode .shot-ctrls { display:none !important; }
 .shot-ctrls button { border:0; background:transparent; color:#f3f4f6; padding:4px 8px; border-radius:6px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; line-height:1.2; }
 .shot-ctrls button:hover { background:rgba(255,255,255,.14); }
 .shot-ctrls .sc-sep { width:1px; height:16px; background:rgba(255,255,255,.22); margin:0 2px; }
-.shot-ctrls .sc-fs { background:var(--accent); color:var(--accent-ink); font-weight:700; padding:4px 10px; }
-.shot-ctrls .sc-fs:hover { filter:brightness(1.08); background:var(--accent); }
+.shot-ctrls .sc-fs { background:var(--accent); color:var(--accent-ink); font-weight:700; padding:5px 12px; border:1px solid rgba(255,255,255,.35); box-shadow:0 2px 8px rgba(0,0,0,.35); }
+.shot-ctrls .sc-fs:hover { filter:brightness(1.1); background:var(--accent); }
+body.fs .shot-ctrls .sc-fs { border-color:rgba(255,255,255,.65); box-shadow:0 0 0 2px rgba(43,181,160,.45), 0 2px 10px rgba(0,0,0,.45); }
 body:not(.fs) .shot-ctrls .sc-tabs { display:none; }
-.fs-exit-nav { display:none; border-color:var(--hl) !important; color:var(--hl) !important; }
-body.fs .fs-exit-nav { display:inline-flex; }
 </style>
 </head>
 <body>
@@ -303,7 +302,6 @@ body.fs .fs-exit-nav { display:inline-flex; }
     <button class="nav" id="prev"></button>
     <div class="dots" id="dots"></div>
     <button class="nav primary" id="next"></button>
-    <button class="nav fs-exit-nav" id="fsNavExit" type="button"></button>
   </nav>
   <div class="hint" id="hint"></div>
 </div>
@@ -706,7 +704,6 @@ function updateShotControlsUi() {
   const noTabs = document.body.classList.contains("fs-notabs");
   if ($("shotHintPill")) $("shotHintPill").innerHTML = t.clickExpand;
   if ($("shotFsBtn")) $("shotFsBtn").textContent = isFs ? ("✕ " + t.exitShort) : ("⛶ " + t.full);
-  if ($("fsNavExit")) $("fsNavExit").textContent = "✕ " + t.exitShort;
   if ($("fsHideLbl")) $("fsHideLbl").textContent = t.hideTabs;
   if ($("fsShowTabsBtn")) {
     $("fsShowTabsBtn").textContent = noTabs ? ("👁 " + t.showTabs) : ("🙈 " + t.hideTabs);
@@ -1474,7 +1471,6 @@ if ($("zIn")) $("zIn").onclick = e => { e.stopPropagation(); setZoom(zoomScale *
 if ($("zOut")) $("zOut").onclick = e => { e.stopPropagation(); setZoom(zoomScale <= 1.15 ? 1 : zoomScale / 1.3); };
 if ($("zReset")) $("zReset").onclick = e => { e.stopPropagation(); resetZoom(); };
 if ($("shotFsBtn")) $("shotFsBtn").onclick = e => { e.stopPropagation(); toggleFS(); };
-if ($("fsNavExit")) $("fsNavExit").onclick = () => { if (document.body.classList.contains("fs")) toggleFS(); };
 if ($("fsRowUp")) $("fsRowUp").onclick = () => stepFsRow(-1);
 if ($("fsRowDn")) $("fsRowDn").onclick = () => stepFsRow(1);
 if ($("fsHideTabs")) $("fsHideTabs").onclick = () => { document.body.classList.toggle("fs-notabs"); fit(); updateShotControlsUi(); };
