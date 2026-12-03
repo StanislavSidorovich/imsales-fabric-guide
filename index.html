@@ -185,6 +185,36 @@ body.edit-mode .bl{pointer-events:auto;cursor:move;outline:1.5px dashed #0ea5e9;
 @media (max-width:860px){ .tools-right{ margin-left:0; padding-left:0; border-left:0; } }
 body.fs .sec-mini, body.fs .overview-card, body.fs .end-card { display:none !important; }
 body.fs .sec-card { padding:6px 10px; font-size:12.5px; margin:4px 0; }
+/* Single-row Full Page chapters strip, Hide-tabs mode, click-to-expand & Zoom/Pan */
+body.fs #fsx { display:none !important; }
+.sec-strip-wrap { display:contents; }
+.fs-sec-ctrl { display:none; align-items:center; gap:4px; flex:none; }
+.fs-sec-ctrl button { border:1px solid var(--line); background:var(--bg); color:var(--ink); height:26px; padding:0 8px; border-radius:6px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.fs-sec-ctrl button:hover { border-color:var(--accent); color:var(--accent); }
+.fs-sec-ctrl button:disabled { opacity:.38; cursor:default; }
+body.fs .sec-strip-wrap { display:flex; align-items:center; gap:8px; background:var(--card); border-bottom:1px solid var(--line); padding:5px 12px; flex:none; z-index:4; }
+body.fs .sec-strip-wrap.empty, body.fs.fs-notabs .sec-strip-wrap { display:none !important; }
+body.fs .sections.show { flex:1; min-width:0; margin:0; padding:0; border:0; background:transparent; height:28px; overflow:hidden; align-content:flex-start; gap:6px; scroll-behavior:smooth; }
+body.fs .sections button { padding:3px 9px; font-size:12px; height:26px; line-height:18px; white-space:nowrap; }
+body.fs .fs-sec-ctrl { display:inline-flex; }
+.shotbox { position:relative; overflow:hidden; }
+.shot { transform-origin:center center; will-change:transform; }
+body:not(.fs) .shotbox.can-expand, body:not(.fs) .shotbox.can-expand .shot { cursor:zoom-in; }
+.shotbox.is-zoomed, .shotbox.is-zoomed .shot { cursor:grab; }
+.shotbox.is-zoomed.panning, .shotbox.is-zoomed.panning .shot { cursor:grabbing; }
+.shot-hint-pill { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:rgba(17,24,39,.78); color:#fff; border:1px solid rgba(255,255,255,.18); padding:4px 12px; border-radius:99px; font-size:12px; font-weight:600; pointer-events:none; opacity:0; transition:opacity .18s; backdrop-filter:blur(6px); z-index:5; white-space:nowrap; }
+body:not(.fs) .shotbox:hover .shot-hint-pill { opacity:1; }
+body.fs .shot-hint-pill, body.edit-mode .shot-hint-pill { display:none !important; }
+.shot-ctrls { position:absolute; bottom:10px; right:12px; display:inline-flex; align-items:center; gap:4px; background:rgba(17,24,39,.82); border:1px solid rgba(255,255,255,.18); padding:4px 6px; border-radius:10px; z-index:6; backdrop-filter:blur(6px); }
+body.edit-mode .shot-ctrls { display:none !important; }
+.shot-ctrls button { border:0; background:transparent; color:#f3f4f6; padding:4px 8px; border-radius:6px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; line-height:1.2; }
+.shot-ctrls button:hover { background:rgba(255,255,255,.14); }
+.shot-ctrls .sc-sep { width:1px; height:16px; background:rgba(255,255,255,.22); margin:0 2px; }
+.shot-ctrls .sc-fs { background:var(--accent); color:var(--accent-ink); font-weight:700; padding:4px 10px; }
+.shot-ctrls .sc-fs:hover { filter:brightness(1.08); background:var(--accent); }
+body:not(.fs) .shot-ctrls .sc-tabs { display:none; }
+.fs-exit-nav { display:none; border-color:var(--hl) !important; color:var(--hl) !important; }
+body.fs .fs-exit-nav { display:inline-flex; }
 </style>
 </head>
 <body>
@@ -224,14 +254,30 @@ body.fs .sec-card { padding:6px 10px; font-size:12.5px; margin:4px 0; }
     <span class="lnote" id="lnote"></span>
   </div>
 
-  <div class="sections" id="sections"></div>
+  <div class="sec-strip-wrap" id="secStripWrap">
+    <div class="sections" id="sections"></div>
+    <div class="fs-sec-ctrl" id="fsSecCtrl">
+      <button type="button" id="fsRowUp" title="Previous row">&#9650;</button>
+      <button type="button" id="fsRowDn" title="Next row">&#9660;</button>
+      <button type="button" id="fsHideTabs" title="Hide top chapter strip">&#128584; <span id="fsHideLbl">Hide</span></button>
+    </div>
+  </div>
   <div class="overview-card" id="tocScreen"></div>
   <div class="stage" id="stageCard">
     <div class="shotbox" id="shotbox">
+      <div class="shot-hint-pill" id="shotHintPill"></div>
       <div class="shot" id="shot">
         <img id="img" alt="">
         <div class="hl clickable" id="hl" title="Click here to advance"></div>
         <svg class="cursor" id="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 9.5-6.5 1.6 3.7 6.9-3 1.6-3.7-6.9L4.5 19z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="shot-ctrls" id="shotCtrls">
+        <button type="button" id="zOut" title="Zoom out">&#8722;</button>
+        <button type="button" id="zReset" title="Reset 100%">100%</button>
+        <button type="button" id="zIn" title="Zoom in">+</button>
+        <span class="sc-sep"></span>
+        <button type="button" class="sc-tabs" id="fsShowTabsBtn" title="Show/Hide chapters">&#128065;</button>
+        <button type="button" class="sc-fs" id="shotFsBtn">&#9974;</button>
       </div>
     </div>
     <div class="panel" id="panel">
@@ -257,6 +303,7 @@ body.fs .sec-card { padding:6px 10px; font-size:12.5px; margin:4px 0; }
     <button class="nav" id="prev"></button>
     <div class="dots" id="dots"></div>
     <button class="nav primary" id="next"></button>
+    <button class="nav fs-exit-nav" id="fsNavExit" type="button"></button>
   </nav>
   <div class="hint" id="hint"></div>
 </div>
@@ -278,7 +325,7 @@ const I18N = {
     jumpTo:"Jump to chapter...",
     say:"Listen",stopSay:"Stop",auto:"Read steps aloud automatically",
     copy:"Copy",copied:"Copied!",pickSection:"Cut by section...",
-    overview:"Table of Contents",startGuide:"Start from Step 1",jumpFinale:"Completion & What's Next (DAX / Power BI)",secOverview:"Chapter Overview",secGoal:"What we do here",secWhy:"Why we do it",secNext:"Up next",secDone:"Section Complete!",secBuilt:"What you built",nextSec:"Next section",openFinale:"Open Final Summary (DAX & Power BI)",openAppendix:"Optional / Troubleshooting (Ch. 13)",briefBtn:"Section goal",closeBrief:"Hide goal",tocPill:"&#128506; TOC",endPill:"&#127937; Summary & DAX",stepLabel:"Steps",countLabel:"steps",ofLabel:"of",mainBadge:"Main Path",backToSteps:"Review from Step 1",hdPng:"HD PNG",hdBusy:"Rendering...",hdDone:"Saved HD!"
+    overview:"Table of Contents",startGuide:"Start from Step 1",jumpFinale:"Completion & What's Next (DAX / Power BI)",secOverview:"Chapter Overview",secGoal:"What we do here",secWhy:"Why we do it",secNext:"Up next",secDone:"Section Complete!",secBuilt:"What you built",nextSec:"Next section",openFinale:"Open Final Summary (DAX & Power BI)",openAppendix:"Optional / Troubleshooting (Ch. 13)",briefBtn:"Section goal",closeBrief:"Hide goal",tocPill:"&#128506; TOC",endPill:"&#127937; Summary & DAX",stepLabel:"Steps",countLabel:"steps",ofLabel:"of",mainBadge:"Main Path",backToSteps:"Review from Step 1",hdPng:"HD PNG",hdBusy:"Rendering...",hdDone:"Saved HD!",clickExpand:"&#9974; Click screenshot to expand Full Page",hideTabs:"Hide bar",showTabs:"Show chapters",exitShort:"Exit (F)"
   },
   ru:{
     title:"Интерактивная инструкция",sub:"Пошаговое интерактивное руководство",
@@ -292,7 +339,7 @@ const I18N = {
     jumpTo:"Перейти к разделу...",
     say:"Слушать",stopSay:"Стоп",auto:"Читать шаги вслух автоматически",
     copy:"Копировать",copied:"Скопировано!",pickSection:"Нарезать по разделу...",
-    overview:"Оглавление",startGuide:"Начать с шага 1",jumpFinale:"Итоги и следующий этап (DAX / Power BI)",secOverview:"О разделе",secGoal:"Что делаем",secWhy:"Зачем это нужно",secNext:"Дальше",secDone:"Раздел завершён!",secBuilt:"Что сделано",nextSec:"Следующий раздел",openFinale:"Перейти к итогам (DAX и Power BI)",openAppendix:"Приложение и фиксы (Глава 13)",briefBtn:"Цель раздела",closeBrief:"Скрыть цель",tocPill:"&#128506; Оглавление",endPill:"&#127937; Итоги и DAX",stepLabel:"Шаги",countLabel:"шаг.",ofLabel:"из",mainBadge:"Основной путь",backToSteps:"Пройти с шага 1",hdPng:"Скриншот HD",hdBusy:"Рендер...",hdDone:"Сохранено!"
+    overview:"Оглавление",startGuide:"Начать с шага 1",jumpFinale:"Итоги и следующий этап (DAX / Power BI)",secOverview:"О разделе",secGoal:"Что делаем",secWhy:"Зачем это нужно",secNext:"Дальше",secDone:"Раздел завершён!",secBuilt:"Что сделано",nextSec:"Следующий раздел",openFinale:"Перейти к итогам (DAX и Power BI)",openAppendix:"Приложение и фиксы (Глава 13)",briefBtn:"Цель раздела",closeBrief:"Скрыть цель",tocPill:"&#128506; Оглавление",endPill:"&#127937; Итоги и DAX",stepLabel:"Шаги",countLabel:"шаг.",ofLabel:"из",mainBadge:"Основной путь",backToSteps:"Пройти с шага 1",hdPng:"Скриншот HD",hdBusy:"Рендер...",hdDone:"Сохранено!",clickExpand:"&#9974; Нажмите на экран, чтобы открыть во весь экран",hideTabs:"Скрыть",showTabs:"Разделы",exitShort:"Выйти (F)"
   }
 };
 
@@ -309,6 +356,8 @@ const SECTION_GUIDES = [{"key":"1.","badgeEn":"Core Setup","badgeRu":"Базов
 const END_GUIDE = {"titleEn":"End-to-End Data Engineering Complete — Next: Semantic Model, DAX & Power BI","titleRu":"Сборка хранилища в Fabric завершена — дальше: Семантическая модель, DAX и Power BI","subEn":"You have built a complete, automated Lakehouse -> Staging -> Quality Validation -> Star Schema Data Warehouse pipeline in Microsoft Fabric.","subRu":"Вы построили полноценный автоматизированный конвейер в Microsoft Fabric: Lakehouse -> Staging -> Контроль качества -> Star Schema Data Warehouse.","builtTitleEn":"What Is Already Built & Automated (ETL & Power Query M)","builtTitleRu":"Что уже реализовано и автоматизировано (ETL и Power Query M)","builtItems":[{"en":"\u003cb>Sources Layer:\u003c/b> 14 raw CSV source files uploaded into \u003ccode>LH_IMSALES_SOURCES\u003c/code>.","ru":"\u003cb>Слой Sources:\u003c/b> 14 исходных CSV-файлов загружены в \u003ccode>LH_IMSALES_SOURCES\u003c/code>."},{"en":"\u003cb>Staging & Power Query M:\u003c/b> All M transformations (type casting, deduplication, column merges, calendar generation) automated by \u003ccode>PL_IMSALES_LOAD_STG\u003c/code> into \u003ccode>STG_IMSALES_2026_2027\u003c/code>.","ru":"\u003cb>Staging и Power Query M:\u003c/b> Вся обработка на \u003cb>M (Power Query)\u003c/b> (типизация, удаление дублей, слияния, генерация календаря) автоматизирована в \u003ccode>PL_IMSALES_LOAD_STG\u003c/code> для \u003ccode>STG_IMSALES_2026_2027\u003c/code>."},{"en":"\u003cb>Data Quality Gate:\u003c/b> Automated \u003ccode>dbo.log_quality_checks\u003c/code> + SQL Rules 1–4 in \u003ccode>PL_SALES_VALIDATE_STAGING\u003c/code> implementing «One FAIL, no load».","ru":"\u003cb>Контроль качества:\u003c/b> Таблица \u003ccode>dbo.log_quality_checks\u003c/code> и SQL-правила 1–4 в \u003ccode>PL_SALES_VALIDATE_STAGING\u003c/code> (принцип «One FAIL, no load»)."},{"en":"\u003cb>Final Data Warehouse (Star Schema):\u003c/b> Pipeline \u003ccode>PL_IMSALES_LOAD_DW\u003c/code> loading 5 Dimensions with surrogate keys (\u003ccode>sk_*\u003c/code>) + \u003ccode>fact_sales\u003c/code> (Dataflow Lookup) & \u003ccode>fact_inventory\u003c/code> (SQL Lookup) into \u003ccode>DW_IMSALES_20262027\u003c/code>.","ru":"\u003cb>Финальный Data Warehouse (Звезда):\u003c/b> Пайплайн \u003ccode>PL_IMSALES_LOAD_DW\u003c/code> (11 активностей) загружает 5 измерений с \u003ccode>sk_*\u003c/code>, а также \u003ccode>fact_sales\u003c/code> (Lookup в Dataflow) и \u003ccode>fact_inventory\u003c/code> (SQL Lookup) в \u003ccode>DW_IMSALES_20262027\u003c/code>."}],"nextTitleEn":"What Starts Next: Analytics, DAX & Visualization (Power BI Web UI)","nextTitleRu":"Что начинается дальше: Аналитика, DAX и визуализация (веб-интерфейс Power BI)","nextItems":[{"en":"\u003cb>1. Open / Create Semantic Model in Fabric Web UI:\u003c/b> From your DW (\u003ccode>Reporting &rarr; New Power BI semantic model\u003c/code>, or the default Semantic Model), include all 5 \u003ccode>dim_*\u003c/code> tables and both \u003ccode>fact_*\u003c/code> tables.","ru":"\u003cb>1. Создайте / откройте Semantic Model в веб-интерфейсе Fabric:\u003c/b> Из вашего Warehouse (\u003ci>New Power BI semantic model\u003c/i> или модель по умолчанию) выберите все 5 таблиц \u003ccode>dim_*\u003c/code> и 2 таблицы \u003ccode>fact_*\u003c/code>."},{"en":"\u003cb>2. Build Star Schema Relationships:\u003c/b> In the web Model view, wire \u003ccode>1:*\u003c/code> relationships from every dimension surrogate key (\u003ccode>dim_*.sk_*\u003c/code>, \u003ccode>dim_date.sk_date\u003c/code>) to matching fact foreign keys (\u003ccode>fact_*.fk_*\u003c/code>), and hide technical key fields from report view.","ru":"\u003cb>2. Настройте связи Star Schema («звезда»):\u003c/b> В веб-редакторе модели свяжите \u003ccode>dim_*.sk_*\u003c/code> (\u003ccode>1\u003c/code>) с соответствующими \u003ccode>fact_*.fk_*\u003c/code> (\u003ccode>*\u003c/code>) и скройте технические колонки ключей от отчёта."},{"en":"\u003cb>3. Write DAX Measures (not M!):\u003c/b> Power Query \u003cb>M\u003c/b> finished its work upstream during ETL. Analytical KPIs now belong in \u003cb>DAX\u003c/b> — Total Revenue (e.g. \u003ccode>SUMX\u003c/code> over unit price, qty, and discount), Total Units Sold, Stock Value, Inventory Turnover, and Time Intelligence (YTD / YoY / MoM via \u003ccode>dim_date\u003c/code>).","ru":"\u003cb>3. Пишите меры на DAX (вместо M):\u003c/b> Язык \u003cb>M\u003c/b> уже отработал выше на этапе ETL. Бизнес-метрики теперь пишутся на \u003cb>DAX\u003c/b> — выручка с учётом скидки, объём продаж, стоимость остатков на складе и временная аналитика (YTD / YoY / MoM по \u003ccode>dim_date\u003c/code>)."},{"en":"\u003cb>4. Design Power BI Reports & Dashboards in Web UI:\u003c/b> Click \u003ci>Create report\u003c/i> directly in the Power BI / Fabric browser interface to build KPI cards, time trends, regional client maps, product breakdowns, and shipper performance visuals.","ru":"\u003cb>4. Соберите отчёты и дашборды в Power BI Web:\u003c/b> Нажмите \u003ci>Create report\u003c/i> прямо в браузере (Power BI / Fabric Service), создайте карточки KPI, графики динамики по \u003ccode>dim_date\u003c/code>, географию клиентов и анализ по товарам и перевозчикам."}]};
 let viewMode = "toc";
 let showInlineBrief = false;
+let zoomScale = 1, panX = 0, panY = 0;
+let fsRowIdx = 0;
 let i = 0;
 let editOn = false;
 let trainerMode = true;
@@ -565,6 +614,7 @@ function renderSectionContext(secs, curSec) {
 
 function openToc() {
   if (document.body.classList.contains("fs")) toggleFS();
+  resetZoom();
   viewMode = "toc";
   showInlineBrief = false;
   stopSpeech();
@@ -572,10 +622,98 @@ function openToc() {
 }
 function openEnd() {
   if (document.body.classList.contains("fs")) toggleFS();
+  resetZoom();
   viewMode = "end";
   showInlineBrief = false;
   stopSpeech();
   render();
+}
+
+function clampPan() {
+  if (zoomScale <= 1) { panX = 0; panY = 0; return; }
+  const sb = $("shotbox");
+  const sh = $("shot");
+  if (!sb || !sh) return;
+  const maxX = Math.max(40, (sh.offsetWidth * (zoomScale - 1)) / 2 + 60);
+  const maxY = Math.max(40, (sh.offsetHeight * (zoomScale - 1)) / 2 + 60);
+  panX = Math.max(-maxX, Math.min(maxX, panX));
+  panY = Math.max(-maxY, Math.min(maxY, panY));
+}
+
+function applyZoom() {
+  const sh = $("shot"), sb = $("shotbox");
+  if (!sh || !sb) return;
+  if (zoomScale <= 1.02) {
+    zoomScale = 1; panX = 0; panY = 0;
+    sh.style.transform = "";
+  } else {
+    clampPan();
+    sh.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoomScale + ")";
+  }
+  const isFs = document.body.classList.contains("fs");
+  sb.classList.toggle("is-zoomed", zoomScale > 1);
+  sb.classList.toggle("can-expand", !isFs && zoomScale === 1 && !editOn);
+  if ($("zReset")) $("zReset").textContent = Math.round(zoomScale * 100) + "%";
+  if ($("zOut")) $("zOut").disabled = zoomScale <= 1;
+  if ($("zIn")) $("zIn").disabled = zoomScale >= 3.45;
+}
+
+function setZoom(next) {
+  if (editOn) return;
+  zoomScale = Math.max(1, Math.min(3.5, Math.round(next * 100) / 100));
+  applyZoom();
+}
+
+function resetZoom() {
+  zoomScale = 1; panX = 0; panY = 0;
+  applyZoom();
+}
+
+function syncFsSectionStrip() {
+  const sec = $("sections"), wrap = $("secStripWrap");
+  if (!sec || !wrap) return;
+  wrap.classList.toggle("empty", !sec.classList.contains("show"));
+  if (!document.body.classList.contains("fs") || document.body.classList.contains("fs-notabs")) return;
+  const rowH = 32;
+  const maxScroll = Math.max(0, sec.scrollHeight - sec.clientHeight);
+  const maxRow = Math.max(0, Math.round(maxScroll / rowH));
+  const actBtn = sec.querySelector('button[aria-current="true"]');
+  if (actBtn) {
+    const r = Math.min(maxRow, Math.floor((actBtn.offsetTop - sec.offsetTop) / rowH));
+    fsRowIdx = r;
+  } else {
+    fsRowIdx = Math.min(maxRow, fsRowIdx);
+  }
+  sec.scrollTop = fsRowIdx * rowH;
+  if ($("fsRowUp")) $("fsRowUp").disabled = fsRowIdx <= 0;
+  if ($("fsRowDn")) $("fsRowDn").disabled = fsRowIdx >= maxRow;
+}
+
+function stepFsRow(delta) {
+  const sec = $("sections");
+  if (!sec) return;
+  const rowH = 32;
+  const maxRow = Math.max(0, Math.round((sec.scrollHeight - sec.clientHeight) / rowH));
+  fsRowIdx = Math.max(0, Math.min(maxRow, fsRowIdx + delta));
+  sec.scrollTop = fsRowIdx * rowH;
+  if ($("fsRowUp")) $("fsRowUp").disabled = fsRowIdx <= 0;
+  if ($("fsRowDn")) $("fsRowDn").disabled = fsRowIdx >= maxRow;
+}
+
+function updateShotControlsUi() {
+  const t = I18N[lang];
+  const isFs = document.body.classList.contains("fs");
+  const noTabs = document.body.classList.contains("fs-notabs");
+  if ($("shotHintPill")) $("shotHintPill").innerHTML = t.clickExpand;
+  if ($("shotFsBtn")) $("shotFsBtn").textContent = isFs ? ("✕ " + t.exitShort) : ("⛶ " + t.full);
+  if ($("fsNavExit")) $("fsNavExit").textContent = "✕ " + t.exitShort;
+  if ($("fsHideLbl")) $("fsHideLbl").textContent = t.hideTabs;
+  if ($("fsShowTabsBtn")) {
+    $("fsShowTabsBtn").textContent = noTabs ? ("👁 " + t.showTabs) : ("🙈 " + t.hideTabs);
+    $("fsShowTabsBtn").title = noTabs ? t.showTabs : t.hideTabs;
+  }
+  applyZoom();
+  setTimeout(syncFsSectionStrip, 20);
 }
 
 function hdPal() {
@@ -1159,6 +1297,7 @@ function render() {
   $("chlbl").textContent = t.chapters;
   $("modelbl").textContent = trainerMode ? t.trainerOn : t.trainerOff;
   if ($("explbl")) $("explbl").textContent = t.hdPng;
+  updateShotControlsUi();
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   if (viewMode === "toc") { renderToc(secs); window.scrollTo(0, 0); return; }
   if (viewMode === "end") { renderEndScreen(); window.scrollTo(0, 0); return; }
@@ -1248,10 +1387,13 @@ function fit() {
 
 function toggleFS() {
   const on = document.body.classList.toggle("fs");
+  if (!on) document.body.classList.remove("fs-notabs");
+  resetZoom();
   const nav = document.querySelector("nav");
   if (on) document.querySelector(".panel").appendChild(nav);
   else document.querySelector(".wrap").insertBefore(nav, $("hint"));
   fit();
+  updateShotControlsUi();
 }
 
 $("fsb").onclick = $("fsx").onclick = toggleFS;
@@ -1278,23 +1420,74 @@ $("modebtn").onclick = () => {
   render();
 };
 
+let panDrag = null, didPan = false;
+if ($("shotbox")) {
+  $("shotbox").addEventListener("pointerdown", e => {
+    if (editOn || zoomScale <= 1) return;
+    if (e.target.closest(".shot-ctrls")) return;
+    didPan = false;
+    panDrag = { sx: e.clientX, sy: e.clientY, px: panX, py: panY };
+    $("shotbox").classList.add("panning");
+  });
+  window.addEventListener("pointermove", e => {
+    if (!panDrag) return;
+    const dx = e.clientX - panDrag.sx, dy = e.clientY - panDrag.sy;
+    if (!didPan && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) didPan = true;
+    if (didPan) {
+      panX = panDrag.px + dx;
+      panY = panDrag.py + dy;
+      applyZoom();
+    }
+  });
+  window.addEventListener("pointerup", () => {
+    if (panDrag) {
+      panDrag = null;
+      if ($("shotbox")) $("shotbox").classList.remove("panning");
+      if (didPan) setTimeout(() => { didPan = false; }, 0);
+    }
+  });
+  $("shotbox").addEventListener("wheel", e => {
+    if (editOn) return;
+    const isFs = document.body.classList.contains("fs");
+    if (!isFs && zoomScale <= 1 && !e.ctrlKey) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+    setZoom(zoomScale * factor);
+  }, { passive: false });
+  $("shotbox").onclick = e => {
+    if (didPan) { didPan = false; return; }
+    if (editOn || e.target.closest(".shot-ctrls")) return;
+    if (e.target.id === "hl") return;
+    if (!document.body.classList.contains("fs") && zoomScale === 1) {
+      toggleFS();
+      return;
+    }
+    if (trainerMode && e.target.closest("#shot")) {
+      const hl = $("hl");
+      hl.style.borderColor = "#f59e0b";
+      setTimeout(() => { hl.style.borderColor = ""; }, 400);
+    }
+  };
+}
+
+if ($("zIn")) $("zIn").onclick = e => { e.stopPropagation(); setZoom(zoomScale * 1.3); };
+if ($("zOut")) $("zOut").onclick = e => { e.stopPropagation(); setZoom(zoomScale <= 1.15 ? 1 : zoomScale / 1.3); };
+if ($("zReset")) $("zReset").onclick = e => { e.stopPropagation(); resetZoom(); };
+if ($("shotFsBtn")) $("shotFsBtn").onclick = e => { e.stopPropagation(); toggleFS(); };
+if ($("fsNavExit")) $("fsNavExit").onclick = () => { if (document.body.classList.contains("fs")) toggleFS(); };
+if ($("fsRowUp")) $("fsRowUp").onclick = () => stepFsRow(-1);
+if ($("fsRowDn")) $("fsRowDn").onclick = () => stepFsRow(1);
+if ($("fsHideTabs")) $("fsHideTabs").onclick = () => { document.body.classList.toggle("fs-notabs"); fit(); updateShotControlsUi(); };
+if ($("fsShowTabsBtn")) $("fsShowTabsBtn").onclick = e => { e.stopPropagation(); document.body.classList.toggle("fs-notabs"); fit(); updateShotControlsUi(); };
+
 // Interactive click on highlight box
 $("hl").onclick = (e) => {
   e.stopPropagation();
-  if (editOn) return;
+  if (editOn || didPan) return;
   const hl = $("hl");
   hl.classList.add("clicked");
   setTimeout(() => hl.classList.remove("clicked"), 300);
   if (i >= STEPS.length - 1) openEnd(); else go(i + 1);
-};
-
-// Clicking screenshot outside target in trainer mode shakes/pulses the box
-$("shot").onclick = (e) => {
-  if (trainerMode && e.target.id !== "hl") {
-    const hl = $("hl");
-    hl.style.borderColor = "#f59e0b";
-    setTimeout(() => { hl.style.borderColor = ""; }, 400);
-  }
 };
 
 // Dark theme toggle
@@ -1311,6 +1504,8 @@ try {
 
 // Reset everything render() builds at runtime, so a saved copy starts clean
 function cleanClone(doc) {
+  doc.querySelector("#shot").style.transform = "";
+  doc.querySelector("#secStripWrap").className = "sec-strip-wrap";
   doc.querySelector("#tocScreen").innerHTML = "";
   doc.querySelector("#tocScreen").className = "overview-card";
   doc.querySelector("#endScreen").innerHTML = "";
@@ -1518,6 +1713,7 @@ function saveEditedHtml() {
   downloadFile(name, "<!doctype html>" + String.fromCharCode(10) + clone.outerHTML, "text/html;charset=utf-8");
 }
 function setEdit(on) {
+  if (on) resetZoom();
   editOn = on;
   document.body.classList.toggle("edit-mode", on);
   if (on) {
@@ -1680,6 +1876,7 @@ if (SPEECH_OK) {
 function go(n) {
   viewMode = "step";
   showInlineBrief = false;
+  resetZoom();
   i = Math.max(0, Math.min(STEPS.length - 1, n));
   render();
 }
